@@ -1,0 +1,555 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>小三數學：三角形雙屬性溫氏圖 (地獄盲測難度版)</title>
+    <style>
+        :root {
+            --primary: #005088;
+            --secondary: #11caa0;
+            --accent: #e11d48;
+            --bg: #f3f0df;
+            --text: #334155;
+        }
+
+        body {
+            margin: 0;
+            padding: 8px;
+            font-family: 'PingFang HK', 'Helvetica Neue', sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+            touch-action: none; 
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        h1 { font-size: 22px; color: #7f1d1d; margin: 5px 0; text-align: center; }
+        .instructions { font-size: 14px; background: white; padding: 8px 15px; border-radius: 20px; box-shadow: 0 2px 5px rgba(0,0,0,0.05); margin-bottom: 10px; text-align: center; font-weight: bold; max-width: 600px; touch-action: none; border: 2px solid #ef4444; }
+
+        #game-container {
+            width: 100%;
+            max-width: 680px;
+            height: 760px;
+            position: relative;
+            background: #ffffff;
+            border-radius: 24px;
+            box-shadow: 0 10px 25px rgba(0,80,136,0.1);
+            overflow: hidden;
+            border: 3px solid #cbd5e1;
+            touch-action: none;
+        }
+
+        .hud {
+            position: absolute;
+            top: 15px;
+            left: 15px;
+            right: 15px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            z-index: 200;
+            pointer-events: none;
+        }
+
+        .hud-item {
+            color: white; 
+            padding: 8px 15px; 
+            border-radius: 15px; 
+            font-weight: bold; 
+            font-size: 16px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        .score-box { background: var(--primary); }
+        .timer-box { background: #d97706; min-width: 80px; text-align: center; }
+        .combo-box { background: #dc2626; transform: scale(1); transition: transform 0.1s ease-in-out; opacity: 0; }
+        .combo-box.active { opacity: 1; animation: pop 0.3s ease; }
+
+        @keyframes pop {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.2); }
+            100% { transform: scale(1); }
+        }
+
+        #feedback { background: rgba(255,255,255,0.95); padding: 8px 15px; border-radius: 15px; font-weight: bold; font-size: 14px; border: 2px solid #cbd5e1; box-shadow: 0 4px 10px rgba(0,0,0,0.08); max-width: 35%; opacity: 0; transition: opacity 0.2s; text-align: center; color: var(--text); }
+        #feedback.show { opacity: 1; }
+        .success { color: #15803d !important; border-color: #bbf7d0 !important; background: #f0fdf4 !important; }
+        .error { color: #b91c1c !important; border-color: #fecaca !important; background: #fef2f2 !important; }
+
+        #spawn-zone {
+            position: absolute;
+            top: 70px;
+            left: 0;
+            right: 0;
+            height: 140px;
+            background: #f8fafc;
+            border-bottom: 3px dashed #cbd5e1;
+            display: flex;
+            justify-content: space-around;
+            align-items: center;
+            padding: 0 10px;
+            z-index: 10;
+        }
+
+        .draggable-triangle {
+            width: 110px;
+            height: 110px;
+            cursor: grab;
+            position: absolute;
+            touch-action: none;
+            z-index: 150;
+            filter: drop-shadow(0 6px 10px rgba(0,0,0,0.15));
+            will-change: transform; 
+        }
+        .draggable-triangle:active { cursor: grabbing; transform: scale(1.05); z-index: 300; }
+
+        #venn-wrapper {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 640px;
+            height: 500px;
+            background: #f1f5f9; 
+            border: 3px dashed #94a3b8;
+            border-radius: 20px;
+            box-sizing: border-box;
+        }
+        
+        .bg-label-top { position: absolute; top: 12px; left: 20px; color: #64748b; font-size: 13px; font-weight: bold; background: rgba(255,255,255,0.7); padding: 2px 8px; border-radius: 6px; }
+        .bg-label-bottom-outside { position: absolute; bottom: 15px; left: 50%; transform: translateX(-50%); width: 90%; color: #475569; font-size: 13px; font-weight: bold; background: #e2e8f0; padding: 6px 0; border-radius: 8px; border: 1px dashed #475569; text-align: center; pointer-events: none; }
+
+        .venn-circle.isosceles-area { position: absolute; top: 30px; left: 25px; width: 350px; height: 350px; border: 4px solid var(--primary); border-radius: 50%; background-color: rgba(0, 80, 136, 0.04); box-sizing: border-box; }
+        .label-iso { position: absolute; top: 15px; left: 40px; color: var(--primary); font-weight: bold; font-size: 16px; background: rgba(255,255,255,0.9); padding: 2px 8px; border-radius: 8px; border: 1px solid var(--primary); }
+
+        .inner-equilateral { position: absolute; top: 110px; left: 20px; width: 145px; height: 145px; border: 3px dashed var(--secondary); border-radius: 50%; background-color: rgba(17, 202, 160, 0.18); display: flex; align-items: center; justify-content: center; text-align: center; font-size: 13px; color: #0d9488; font-weight: bold; box-sizing: border-box; line-height: 1.4; }
+
+        .venn-circle.right-area { position: absolute; top: 30px; right: 25px; width: 350px; height: 350px; border: 4px solid var(--accent); border-radius: 50%; background-color: rgba(225, 29, 72, 0.04); box-sizing: border-box; }
+        .label-right { position: absolute; top: 15px; right: 40px; color: var(--accent); font-weight: bold; font-size: 16px; background: rgba(255,255,255,0.9); padding: 2px 8px; border-radius: 8px; border: 1px solid var(--accent); }
+
+        .intersection-hint { position: absolute; top: 180px; left: 285px; width: 70px; text-align: center; font-size: 13px; color: #334155; font-weight: bold; pointer-events: none; line-height: 1.3; background: rgba(255,255,255,0.9); padding: 4px; border-radius: 6px; border: 1px solid #cbd5e1; z-index: 20; }
+
+        /* 全螢幕遮罩彈窗 */
+        .overlay-screen {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(15, 23, 42, 0.85);
+            z-index: 500;
+            display: none; 
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            color: white;
+        }
+        .overlay-screen.show { display: flex; }
+        
+        .panel-card { background: white; color: var(--text); padding: 25px; border-radius: 24px; text-align: center; box-shadow: 0 10px 30px rgba(0,0,0,0.3); width: 85%; max-width: 440px; box-sizing: border-box; }
+        .panel-card h2 { color: #b91c1c; margin-top: 0; font-size: 24px; }
+        
+        #player-name-input { width: 80%; padding: 12px 15px; font-size: 18px; border: 3px solid #cbd5e1; border-radius: 12px; margin: 15px 0; text-align: center; outline: none; }
+        #player-name-input:focus { border-color: var(--accent); }
+
+        .leaderboard-container { max-height: 240px; overflow-y: auto; margin: 15px 0; border: 1px solid #e2e8f0; border-radius: 12px; background: #f8fafc; }
+        .leaderboard-table { width: 100%; border-collapse: collapse; font-size: 15px; }
+        .leaderboard-table th { background: #e2e8f0; color: #475569; padding: 8px; font-weight: bold; position: sticky; top: 0; }
+        .leaderboard-table td { padding: 8px; border-bottom: 1px solid #e2e8f0; text-align: center; }
+        
+        .rank-1 { color: #d97706; font-weight: bold; background: #fef3c7; }
+        .rank-2 { color: #475569; font-weight: bold; background: #f1f5f9; }
+        .rank-3 { color: #b45309; font-weight: bold; background: #ffedd5; }
+        .current-run-row { background: #fef08a !important; font-weight: bold; border: 2px solid #eab308; }
+
+        .btn { padding: 12px 35px; background: var(--primary); color: white; border: none; border-radius: 25px; font-size: 18px; font-weight: bold; cursor: pointer; box-shadow: 0 4px 8px rgba(0,0,0,0.15); touch-action: manipulation; }
+        .btn-start { background: #dc2626; width: 80%; }
+        .btn-restart { background: #10b981; margin-top: 10px; width: 100%; }
+        #restart-btn { margin-top: 15px; background: #475569; }
+    </style>
+</head>
+<body>
+
+    <h1>三角形雙屬性解密：🔥 地獄盲測難度版 🔥</h1>
+    <div class="instructions">⚠️ 警告：所有紅色提示標記已移除！學生必須純靠眼力，精準辨識直角與等長邊！</div>
+
+    <div id="game-container">
+        <div class="hud">
+            <div class="hud-item timer-box">時間: <span id="timer">45</span>s</div>
+            <div id="combo-display" class="hud-item combo-box">0 連擊 🔥</div>
+            <div id="feedback">輸入名字後，接受終極眼力挑戰！</div>
+            <div class="hud-item score-box">得分: <span id="score">0</span></div>
+        </div>
+
+        <div id="spawn-zone"></div>
+
+        <div id="venn-wrapper">
+            <div class="bg-label-top">📍 圈外上方空間</div>
+            <div id="zone-iso" class="venn-circle isosceles-area">
+                <div class="label-iso">等腰家族</div>
+                <div id="zone-equi" class="inner-equilateral">等邊三角形<br>(三邊相等)</div>
+            </div>
+            <div id="zone-right" class="venn-circle right-area">
+                <div class="label-right">直角家族</div>
+            </div>
+            <div class="intersection-hint">等腰直角<br>交集處</div>
+            <div class="bg-label-bottom-outside">📥 圈外寬敞放置區（適合放：不等邊三角形）</div>
+        </div>
+
+        <div id="start-screen" class="overlay-screen show">
+            <div class="panel-card">
+                <h2>👁️ 挑戰幾何大師的眼力！</h2>
+                <p style="font-size: 15px; color:#64748b; margin: 0;">圖形將沒有任何標記。請輸入名字：</p>
+                <input type="text" id="player-name-input" placeholder="誰是幾何大師？" maxlength="10">
+                <button class="btn btn-start" onclick="startGameFromIntro()">開啟地獄挑戰</button>
+            </div>
+        </div>
+
+        <div id="game-over-screen" class="overlay-screen">
+            <div class="panel-card">
+                <h2 style="color:#dc2626; margin-bottom:5px;">⏱️ 挑戰時間到！</h2>
+                <div style="font-size: 15px;"><b><span id="player-display-name"></span></b> 在地獄版中奪得：</div>
+                <div style="font-size: 36px; font-weight: bold; color: #dc2626; margin: 8px 0;"><span id="final-score">0</span> 分</div>
+                
+                <h3 style="margin: 10px 0 5px 0; font-size:16px; text-align:left; color:#475569;">🏆 地獄版龍虎榜 TOP 10</h3>
+                <div class="leaderboard-container">
+                    <table class="leaderboard-table">
+                        <thead>
+                            <tr>
+                                <th width="20%">排名</th>
+                                <th width="50%">玩家名字</th>
+                                <th width="30%">最高分數</th>
+                            </tr>
+                        </thead>
+                        <tbody id="leaderboard-rows"></tbody>
+                    </table>
+                </div>
+                <button class="btn btn-restart" onclick="showStartScreen()">換人挑戰 / 再試一次</button>
+            </div>
+        </div>
+    </div>
+
+    <button id="restart-btn" class="btn" onclick="showStartScreen()">放棄本局重來</button>
+
+    <script>
+        let score = 0;
+        let timeLeft = 45;
+        let timerInterval = null;
+        let comboCount = 0;
+        let maxComboRecord = 0;
+        let gameActive = false;
+        let currentPlayerName = "神祕幾何學家";
+        let latestRecordId = null; 
+
+        const spawnZone = document.getElementById('spawn-zone');
+        const scoreDisplay = document.getElementById('score');
+        const timerDisplay = document.getElementById('timer');
+        const comboDisplay = document.getElementById('combo-display');
+        const feedback = document.getElementById('feedback');
+        
+        const startScreen = document.getElementById('start-screen');
+        const nameInput = document.getElementById('player-name-input');
+        const gameOverScreen = document.getElementById('game-over-screen');
+        const finalScoreDisplay = document.getElementById('final-score');
+        const playerDisplayName = document.getElementById('player-display-name');
+        const leaderboardRows = document.getElementById('leaderboard-rows');
+
+        // 維持完全相同的精準幾何邊長結構，確保肉眼辨識的客觀準確度
+        const trianglePool = [
+            { id: 'equi', name: '等邊三角形', points: '55,20 15,90 95,90' },
+            { id: 'iso', name: '等腰三角形', points: '55,15 25,100 85,100' },
+            { id: 'iso_right', name: '等腰直角三角形', points: '55,45 15,85 95,85' },
+            { id: 'right', name: '直角三角形', points: '20,15 20,95 105,95' },
+            { id: 'scalene', name: '不等邊三角形', get points() {
+                const variants = [
+                    '45,15 15,95 100,75', '98,22 12,92 68,92', '30,15 20,95 100,90', '35,35 15,75 110,75'
+                ];
+                return variants[Math.floor(Math.random() * variants.length)];
+            }}
+        ];
+
+        const colorPalette = ['#f59e0b', '#3b82f6', '#10b981', '#8b5cf6', '#ec4899'];
+        let currentTriangles = [null, null, null];
+        let activeElement = null;
+        let startX = 0, startY = 0;
+        let xOffset = 0, yOffset = 0;
+
+        function showFeedback(text, isSuccess) {
+            feedback.innerText = text;
+            feedback.className = 'show ' + (isSuccess ? 'success' : 'error');
+        }
+
+        function updateCombo(isCorrect) {
+            if (isCorrect) {
+                comboCount++;
+                if (comboCount > maxComboRecord) maxComboRecord = comboCount;
+                if (comboCount >= 2) {
+                    comboDisplay.innerText = `${comboCount} 連擊 🔥`;
+                    comboDisplay.classList.add('active');
+                    comboDisplay.style.animation = 'none';
+                    comboDisplay.offsetHeight; 
+                    comboDisplay.style.animation = 'pop 0.3s ease';
+                }
+            } else {
+                comboCount = 0;
+                comboDisplay.classList.remove('active');
+                comboDisplay.innerText = `0 連擊 🔥`;
+            }
+        }
+
+        function showStartScreen() {
+            clearInterval(timerInterval);
+            gameActive = false;
+            gameOverScreen.classList.remove('show');
+            startScreen.classList.add('show');
+            nameInput.value = "";
+            setTimeout(() => { nameInput.focus(); }, 100);
+        }
+
+        function startGameFromIntro() {
+            let value = nameInput.value.trim();
+            if(value === "") {
+                const randomId = Math.floor(100 + Math.random() * 900);
+                currentPlayerName = "盲測大師" + randomId;
+            } else {
+                currentPlayerName = value;
+            }
+            startScreen.classList.remove('show'); 
+            initGame(); 
+        }
+
+        function fillSpawnZone() {
+            if (!gameActive) return;
+            for (let i = 0; i < 3; i++) {
+                if (currentTriangles[i] === null) spawnTriangle(i);
+            }
+        }
+
+        function spawnTriangle(slotIndex) {
+            const data = trianglePool[Math.floor(Math.random() * trianglePool.length)];
+            const randomColor = colorPalette[Math.floor(Math.random() * colorPalette.length)];
+            
+            const container = document.createElement('div');
+            container.className = 'draggable-triangle';
+            container.dataset.id = data.id;
+            container.dataset.name = data.name;
+            container.dataset.slot = slotIndex;
+            container.dataset.x = 0;
+            container.dataset.y = 0;
+
+            const randomRotation = Math.floor(Math.random() * 4) * 90;
+            const pts = data.points;
+
+            // 💡 難度強化核心：完全移除這裡原本所有的 SVG 輔助標記線條，回歸最純粹的純幾何塊面
+            container.innerHTML = `
+                <svg width="100%" height="100%" viewBox="0 0 110 110" style="transform: rotate(${randomRotation}deg)">
+                    <polygon points="${pts}" fill="${randomColor}" stroke="#1e293b" stroke-width="2.5" stroke-linejoin="round"/>
+                </svg>
+            `;
+
+            const containerWidth = document.getElementById('game-container').offsetWidth || 640;
+            const slotWidth = containerWidth / 3;
+            const leftPos = slotWidth * slotIndex + (slotWidth - 110) / 2;
+
+            container.style.left = `${leftPos}px`;
+            container.style.top = `80px`; 
+
+            spawnZone.appendChild(container);
+            currentTriangles[slotIndex] = container;
+        }
+
+        function startTimer() {
+            clearInterval(timerInterval);
+            timerInterval = setInterval(() => {
+                timeLeft--;
+                timerDisplay.innerText = timeLeft;
+                if (timeLeft <= 0) endGame();
+            }, 1000);
+        }
+
+        function endGame() {
+            gameActive = false;
+            clearInterval(timerInterval);
+            
+            latestRecordId = "rec_hard_" + Date.now(); 
+            saveScore(currentPlayerName, score, latestRecordId);
+            
+            playerDisplayName.innerText = currentPlayerName;
+            finalScoreDisplay.innerText = score;
+            
+            renderLeaderboard();
+            gameOverScreen.classList.add('show');
+        }
+
+        // 使用與標準版獨立開來的 'triangle_hard_leaderboard' 快取，讓難度版有專屬的榜單
+        function saveScore(name, finalScore, recordId) {
+            let leaderboard = JSON.parse(localStorage.getItem('triangle_hard_leaderboard')) || [];
+            leaderboard.push({ id: recordId, name: name, score: finalScore });
+            leaderboard.sort((a, b) => b.score - a.score);
+            localStorage.setItem('triangle_hard_leaderboard', JSON.stringify(leaderboard.slice(0, 30)));
+        }
+
+        function renderLeaderboard() {
+            const leaderboard = JSON.parse(localStorage.getItem('triangle_hard_leaderboard')) || [];
+            leaderboardRows.innerHTML = "";
+
+            if(leaderboard.length === 0) {
+                leaderboardRows.innerHTML = `<tr><td colspan="3">暫無排行</td></tr>`;
+                return;
+            }
+
+            const top10 = leaderboard.slice(0, 10);
+            let inTop10 = top10.some(item => item.id === latestRecordId);
+            
+            top10.forEach((item, index) => {
+                appendRow(index + 1, item);
+            });
+
+            if (!inTop10) {
+                const globalRank = leaderboard.findIndex(item => item.id === latestRecordId) + 1;
+                if(globalRank > 0) {
+                    const sep = document.createElement('tr');
+                    sep.innerHTML = `<td colspan="3" style="font-size:11px; color:#94a3b8; padding:2px;">••• 你的排名 •••</td>`;
+                    leaderboardRows.appendChild(sep);
+                    const myRecord = leaderboard.find(item => item.id === latestRecordId);
+                    appendRow(globalRank, myRecord);
+                }
+            }
+        }
+
+        function appendRow(rank, item) {
+            const tr = document.createElement('tr');
+            if(item.id === latestRecordId) tr.className = "current-run-row";
+            else if(rank === 1) tr.className = "rank-1";
+            else if(rank === 2) tr.className = "rank-2";
+            else if(rank === 3) tr.className = "rank-3";
+
+            let rankDisplay = rank;
+            if(rank === 1) rankDisplay = "🥇 1";
+            else if(rank === 2) rankDisplay = "🥈 2";
+            else if(rank === 3) rankDisplay = "🥉 3";
+
+            tr.innerHTML = `
+                <td>${rankDisplay}</td>
+                <td>${item.name}${item.id === latestRecordId ? ' ✨' : ''}</td>
+                <td>${item.score}</td>
+            `;
+            leaderboardRows.appendChild(tr);
+        }
+
+        // 交互控制
+        window.addEventListener('mousedown', dragStart);
+        window.addEventListener('touchstart', dragStart, { passive: false });
+        window.addEventListener('mousemove', drag);
+        window.addEventListener('touchmove', drag, { passive: false });
+        window.addEventListener('mouseup', dragEnd);
+        window.addEventListener('touchend', dragEnd);
+
+        function dragStart(e) {
+            if (!gameActive) return;
+            const target = e.target.closest('.draggable-triangle');
+            if (!target) return;
+            
+            activeElement = target;
+            let clientX = e.type === "touchstart" ? e.touches[0].clientX : e.clientX;
+            let clientY = e.type === "touchstart" ? e.touches[0].clientY : e.clientY;
+            
+            xOffset = parseFloat(activeElement.dataset.x) || 0;
+            yOffset = parseFloat(activeElement.dataset.y) || 0;
+            startX = clientX - xOffset;
+            startY = clientY - yOffset;
+            if(e.type === "touchstart") e.preventDefault();
+        }
+
+        function drag(e) {
+            if (!activeElement || !gameActive) return;
+            e.preventDefault(); 
+            let clientX = e.type === "touchmove" ? e.touches[0].clientX : e.clientX;
+            let clientY = e.type === "touchmove" ? e.touches[0].clientY : e.clientY;
+            let currentX = clientX - startX;
+            let currentY = clientY - startY;
+            activeElement.dataset.x = currentX;
+            activeElement.dataset.y = currentY;
+            activeElement.style.transform = `translate3d(${currentX}px, ${currentY}px, 0)`;
+        }
+
+        function dragEnd(e) {
+            if (!activeElement) return;
+            const element = activeElement;
+            activeElement = null; 
+
+            const rect = element.getBoundingClientRect();
+            const elemCenterX = rect.left + rect.width / 2;
+            const elemCenterY = rect.top + rect.height / 2;
+
+            const elVenn = document.getElementById('venn-wrapper').getBoundingClientRect();
+            const elIso = document.getElementById('zone-iso').getBoundingClientRect();
+            const elRight = document.getElementById('zone-right').getBoundingClientRect();
+            const elEqui = document.getElementById('zone-equi').getBoundingClientRect();
+
+            const inVennCanvas = (elemCenterX > elVenn.left && elemCenterX < elVenn.right && elemCenterY > elVenn.top && elemCenterY < elVenn.bottom);
+            const inIsoCircle = Math.hypot(elemCenterX - (elIso.left + elIso.width/2), elemCenterY - (elIso.top + elIso.height/2)) < elIso.width / 2;
+            const inRightCircle = Math.hypot(elemCenterX - (elRight.left + elRight.width/2), elemCenterY - (elRight.top + elRight.height/2)) < elRight.width / 2;
+            const inEquiCircle = Math.hypot(elemCenterX - (elEqui.left + elEqui.width/2), elemCenterY - (elEqui.top + elEqui.height/2)) < elEqui.width / 2;
+
+            const triangleId = element.dataset.id;
+            const slotIndex = parseInt(element.dataset.slot);
+            let isCorrect = false;
+
+            if (triangleId === 'iso_right') { 
+                if (inIsoCircle && inRightCircle) isCorrect = true;
+            } else if (triangleId === 'equi') { 
+                if (inEquiCircle) isCorrect = true;
+            } else if (triangleId === 'iso') { 
+                if (inIsoCircle && !inRightCircle && !inEquiCircle) isCorrect = true;
+            } else if (triangleId === 'right') { 
+                if (inRightCircle && !inIsoCircle) isCorrect = true;
+            } else if (triangleId === 'scalene') { 
+                if (!inIsoCircle && !inRightCircle && inVennCanvas) isCorrect = true;
+            }
+
+            if (isCorrect) {
+                updateCombo(true);
+                let gains = comboCount >= 3 ? 20 : 10;
+                score += gains;
+                scoreDisplay.innerText = score;
+                showFeedback(`正確！${comboCount >= 3 ? '🔥 連擊加倍！' : ''}+${gains}分`, true);
+                currentTriangles[slotIndex] = null;
+                element.remove();
+                setTimeout(fillSpawnZone, 200);
+            } else {
+                updateCombo(false);
+                showFeedback(`放錯位置囉，盲測要更仔細觀察喔！`, false);
+                element.dataset.x = 0;
+                element.dataset.y = 0;
+                element.style.transform = `translate3d(0, 0, 0)`;
+            }
+        }
+
+        function initGame() {
+            clearInterval(timerInterval);
+            score = 0;
+            timeLeft = 45;
+            comboCount = 0;
+            maxComboRecord = 0;
+            gameActive = true;
+
+            scoreDisplay.innerText = score;
+            timerDisplay.innerText = timeLeft;
+            comboDisplay.classList.remove('active');
+            comboDisplay.innerText = `0 連擊 🔥`;
+            feedback.innerText = "用眼力找出核心特徵，拖拽分類！";
+            feedback.className = "";
+            
+            spawnZone.innerHTML = '';
+            currentTriangles = [null, null, null];
+            
+            fillSpawnZone();
+            startTimer();
+        }
+
+        window.onload = showStartScreen;
+    </script>
+</body>
+</html>
